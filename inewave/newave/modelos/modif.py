@@ -5,9 +5,12 @@ from cfinterface.components.integerfield import IntegerField
 from cfinterface.components.literalfield import LiteralField
 from cfinterface.components.floatfield import FloatField
 from cfinterface.adapters.components.repository import factory
+import math
 from copy import deepcopy
 from datetime import datetime
+from decimal import Decimal
 from typing import Any, IO, List, Optional
+from warnings import warn
 
 
 def _remove_aspas(valor: Optional[str]) -> Optional[str]:
@@ -20,6 +23,51 @@ def _remove_aspas(valor: Optional[str]) -> Optional[str]:
 def _adiciona_aspas(valor: str) -> str:
     """Envolve a unidade em aspas simples, como o NEWAVE a escreve."""
     return f"'{_remove_aspas(valor)}'"
+
+
+# Janela de leitura do NEWAVE para VOLCOTA/COTAREA: o que passa da coluna 72
+# é cortado e o READ de formato livre aborta por falta de valores.
+_COLUNA_MAXIMA_POLINOMIO = 72
+
+
+def _forma_d(valor: float, algarismos: int) -> str:
+    """Escreve ``valor`` em notação D compacta (``2.866181D-1``)."""
+    mantissa, expoente = f"{valor:.{algarismos - 1}e}".split("e")
+    return f"{mantissa.rstrip('0')}D{int(expoente)}"
+
+
+def _forma_decimal(valor: float, algarismos: int) -> str:
+    """Escreve ``valor`` em notação posicional, com ``.`` e sem zeros finais."""
+    arredondado = float(f"{valor:.{algarismos - 1}e}")
+    decimal = format(Decimal(repr(arredondado)), "f")
+    if "." not in decimal:
+        return decimal + "."
+    return decimal.rstrip("0")
+
+
+def _formatar_coeficiente(
+    valor: float, algarismos: int, duas_casas: bool
+) -> str:
+    """Escreve um coeficiente de polinômio do modif.dat como um token do
+    formato livre.
+
+    O valor exato com 2 casas decimais sai com 2 casas quando ``duas_casas``
+    é verdadeiro (o zero sai sempre ``0.00``). Nos demais casos sai a forma
+    mais curta entre a decimal e a notação D, com até ``algarismos``
+    algarismos significativos, e o empate fica com a decimal.
+
+    :raises ValueError: Se o valor não é finito.
+    """
+    if not math.isfinite(valor):
+        raise ValueError(f"Coeficiente de polinômio não finito: {valor}.")
+    if valor == 0:
+        valor = 0.0
+    duas = f"{valor:.2f}"
+    if float(duas) == valor and (duas_casas or valor == 0):
+        return duas
+    d = _forma_d(valor, algarismos)
+    decimal = _forma_decimal(valor, algarismos)
+    return decimal if len(decimal) <= len(d) else d
 
 
 class ModifRegister(Register):
@@ -85,6 +133,56 @@ class ModifRegister(Register):
             linedata = line.write([self.__class__.IDENTIFIER] + self.data)
             factory(storage).write(file, linedata)
         return True
+
+
+class _ModifPolinomio(ModifRegister):
+    """Base de VOLCOTA e COTAREA, que escrevem os cinco coeficientes do
+    polinômio em formato livre compacto, limitado a 72 colunas.
+
+    A leitura é a de :class:`ModifRegister`.
+    """
+
+    __slots__ = []
+
+    IDENTIFIER: str  # o modif.dat é sempre texto
+
+    def write(
+        self, file: IO[Any], storage: str = "", *args: Any, **kwargs: Any
+    ) -> bool:
+        if self.empty:
+            return True
+        nome = self.__class__.IDENTIFIER.strip()
+        valores = [v for v in self.data if v is not None]
+        for passo, (duas_casas, algarismos) in enumerate(
+            ((True, 7), (False, 7), (False, 6), (False, 5))
+        ):
+            tokens = [
+                _formatar_coeficiente(v, algarismos, duas_casas)
+                for v in valores
+            ]
+            linha = self.__class__.IDENTIFIER + "  " + " ".join(tokens)
+            if len(linha) > _COLUNA_MAXIMA_POLINOMIO:
+                continue
+            if passo > 0:
+                troca = (
+                    "; a forma de 2 casas foi trocada pela forma mais curta"
+                    if passo == 1
+                    else ""
+                )
+                warn(
+                    f"Registro {nome}: a linha passou de "
+                    f"{_COLUNA_MAXIMA_POLINOMIO} colunas e foi escrita com "
+                    f"{algarismos} algarismos significativos{troca}.",
+                    UserWarning,
+                    stacklevel=2,
+                )
+            factory(storage).write(file, linha + "\n")
+            return True
+        raise ValueError(
+            f"Registro {nome}: a linha tem {len(linha)} colunas mesmo com 5 "
+            "algarismos significativos, acima do limite de "
+            f"{_COLUNA_MAXIMA_POLINOMIO} colunas."
+        )
 
 
 class ModifRegisterComData(ModifRegister):
@@ -526,9 +624,19 @@ class PERDHIDR(ModifRegister):
         self.data[0] = t
 
 
-class VOLCOTA(ModifRegister):
+class VOLCOTA(_ModifPolinomio):
     """
     Registro que contém uma modificação do polinômio volume-cota.
+
+    Na escrita, os coeficientes saem em formato livre, separados por 1
+    espaço, porque o NEWAVE lê o registro numa janela de 72 colunas e um
+    leiaute de colunas fixas passa dela. O valor exato com 2 casas decimais
+    sai com 2 casas (``0.00``, ``476.18``, ``300.00``); os demais saem na
+    forma mais curta entre a decimal e a notação D, com até 7 algarismos
+    significativos. A linha tem no máximo 72 colunas: quando não cabe, os
+    tokens de 2 casas viram a forma mais curta e depois a linha cai para 6 ou
+    5 algarismos, com ``UserWarning``; se nem assim couber, a escrita levanta
+    ``ValueError``.
     """
 
     __slots__ = []
@@ -560,9 +668,19 @@ class VOLCOTA(ModifRegister):
         self.data[0:5] = v
 
 
-class COTAREA(ModifRegister):
+class COTAREA(_ModifPolinomio):
     """
     Registro que contém uma modificação do polinômio cota-área.
+
+    Na escrita, os coeficientes saem em formato livre, separados por 1
+    espaço, porque o NEWAVE lê o registro numa janela de 72 colunas e um
+    leiaute de colunas fixas passa dela. O valor exato com 2 casas decimais
+    sai com 2 casas (``0.00``, ``476.18``, ``300.00``); os demais saem na
+    forma mais curta entre a decimal e a notação D, com até 7 algarismos
+    significativos. A linha tem no máximo 72 colunas: quando não cabe, os
+    tokens de 2 casas viram a forma mais curta e depois a linha cai para 6 ou
+    5 algarismos, com ``UserWarning``; se nem assim couber, a escrita levanta
+    ``ValueError``.
     """
 
     __slots__ = []

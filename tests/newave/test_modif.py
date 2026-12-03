@@ -1,5 +1,7 @@
 # Rotinas de testes associadas ao arquivo modif.dat do NEWAVE
 import io
+import math
+import warnings
 from datetime import datetime
 from typing import List, Optional, Type
 from unittest.mock import MagicMock, patch
@@ -10,6 +12,7 @@ from cfinterface.components.register import Register
 
 from inewave.newave import Modif
 from inewave.newave.modelos.modif import (
+    _COLUNA_MAXIMA_POLINOMIO,
     CDESVIO,
     CFUGA,
     COEFEVAP,
@@ -79,6 +82,7 @@ from tests.mocks.arquivos.modif import (
     MockVMINT_PDE,
     MockVOLCOTA,
     MockVOLCOTA_D,
+    MockVOLCOTA_INCIDENTE,
     MockVOLMAX,
     MockVOLMIN,
 )
@@ -328,6 +332,140 @@ def test_registro_cotarea_notacao_exponencial_modif():
         2.866181e-1,
         0.0,
     ]
+
+
+def _escreve_polinomio(registro: ModifRegister) -> str:
+    saida = io.StringIO()
+    registro.write(saida)
+    escrito = saida.getvalue()
+    assert len(escrito.rstrip("\n")) <= _COLUNA_MAXIMA_POLINOMIO
+    return escrito
+
+
+def _polinomio(registro: Type[ModifRegister], coeficientes: List[float]):
+    r = registro()
+    r.data = list(coeficientes)
+    return r
+
+
+@pytest.mark.parametrize(
+    "conteudo, esperado",
+    [
+        (MockVOLCOTA_INCIDENTE, " VOLCOTA  476.18 0.00 0.00 0.00 0.00\n"),
+        (MockVOLCOTA, " VOLCOTA  256.72 0.00 0.00 0.00 0.00\n"),
+        (MockVOLCOTA_D, " VOLCOTA  256.72 0.00 0.00 0.00 0.00\n"),
+    ],
+)
+def test_volcota_escrita_identica_ao_deck_original(conteudo, esperado):
+    assert _escreve_polinomio(_le_registro(VOLCOTA, conteudo)) == esperado
+
+
+@pytest.mark.parametrize(
+    "linha",
+    [
+        " VOLCOTA  300.00 0.00 0.00 0.00 0.00\n",
+        " VOLCOTA  470.00 0.00 0.00 0.00 0.00\n",
+        " VOLCOTA  120.00 0.00 0.00 0.00 0.00\n",
+        " VOLCOTA  1000.00 0.00 0.00 0.00 0.00\n",
+    ],
+)
+def test_volcota_escrita_identica_a0_redondo(linha):
+    r = _le_registro(VOLCOTA, linha)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert _escreve_polinomio(r) == linha
+
+
+def test_cotarea_escrita_compacta_ida_e_volta():
+    original = _le_registro(COTAREA, MockCOTAREA)
+    escrito = _escreve_polinomio(original)
+    assert (
+        escrito == " COTAREA  -10027960.00 91980.78 -281.2294 0.2866181 0.00\n"
+    )
+    for relido, esperado in zip(
+        _le_registro(COTAREA, escrito).data, original.data
+    ):
+        if esperado == 0.0:
+            assert relido == 0.0
+        else:
+            assert math.isclose(relido, esperado, rel_tol=5e-7)
+
+
+def test_volcota_polinomio_real_cabe_sem_aviso():
+    coeficientes = [
+        102.3456,
+        0.03456789,
+        -4.321987e-6,
+        1.234567e-10,
+        -9.876543e-15,
+    ]
+    r = _polinomio(VOLCOTA, coeficientes)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        escrito = _escreve_polinomio(r)
+    assert escrito == (
+        " VOLCOTA  102.3456 0.03456789 -4.321987D-6 1.234567D-10 -9.876543D-15\n"
+    )
+    for relido, esperado in zip(
+        _le_registro(VOLCOTA, escrito).data, coeficientes
+    ):
+        assert math.isclose(relido, esperado, rel_tol=5e-7)
+
+
+@pytest.mark.parametrize("registro", [VOLCOTA, COTAREA])
+def test_polinomio_patologico_reduz_algarismos_com_aviso(registro):
+    identificador = registro.IDENTIFIER.strip()
+    r = _polinomio(registro, [-1.234567e-12] * 5)
+    with pytest.warns(UserWarning, match=identificador) as avisos:
+        escrito = _escreve_polinomio(r)
+    assert "5 algarismos" in str(avisos[0].message)
+    assert escrito == (
+        registro.IDENTIFIER + "  " + " ".join(["-1.2346D-12"] * 5) + "\n"
+    )
+
+
+def test_volcota_duas_casas_longas_cai_para_forma_curta_com_aviso():
+    r = _polinomio(VOLCOTA, [-10027960.0] * 5)
+    with pytest.warns(UserWarning, match="VOLCOTA") as avisos:
+        escrito = _escreve_polinomio(r)
+    assert "2 casas" in str(avisos[0].message)
+    assert escrito == (
+        " VOLCOTA  -10027960. -10027960. -10027960. -10027960. -10027960.\n"
+    )
+    assert _le_registro(VOLCOTA, escrito).data == [-10027960.0] * 5
+
+
+@pytest.mark.parametrize("registro", [VOLCOTA, COTAREA])
+def test_polinomio_expoente_tres_digitos_levanta_value_error(registro):
+    saida = io.StringIO()
+    r = _polinomio(registro, [-1.234567e-120] * 5)
+    with pytest.raises(ValueError, match=registro.IDENTIFIER.strip()):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            r.write(saida)
+    assert saida.getvalue() == ""
+
+
+@pytest.mark.parametrize("registro", [VOLCOTA, COTAREA])
+@pytest.mark.parametrize("valor", [float("nan"), float("inf"), float("-inf")])
+def test_polinomio_nao_finito_levanta_value_error(registro, valor):
+    saida = io.StringIO()
+    r = _polinomio(registro, [1.0, 2.0, valor, 4.0, 5.0])
+    with pytest.raises(ValueError):
+        r.write(saida)
+    assert saida.getvalue() == ""
+
+
+def test_volcota_zero_negativo_escrito_como_zero():
+    r = _polinomio(VOLCOTA, [-0.0, 0.0, 0.0, 0.0, 0.0])
+    assert _escreve_polinomio(r) == " VOLCOTA  0.00 0.00 0.00 0.00 0.00\n"
+
+
+def test_coluna_maxima_polinomio_e_docstrings():
+    assert _COLUNA_MAXIMA_POLINOMIO == 72
+    for registro in (VOLCOTA, COTAREA):
+        assert "72 colunas" in str(registro.__doc__)
+        assert "2 casas" in str(registro.__doc__)
 
 
 def test_registro_vmint_modif():

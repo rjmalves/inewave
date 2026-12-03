@@ -7,6 +7,10 @@ e este projeto adere ao [Versionamento Semantico](https://semver.org/lang/pt-BR/
 
 ## [Não lançado]
 
+### Corrigido
+
+- `modif.dat`: desde a v1.16.0, `VOLCOTA` e `COTAREA` eram reescritos em colunas fixas com notação D, e o quinto coeficiente ia até a coluna 84. O NEWAVE lê o registro por uma janela de no máximo 72 colunas, encontrava só 4 valores e abortava com `end-of-file during read`. Os dois registros passam a ser escritos em formato livre até a coluna 72: com 2 casas quando o valor é exato com 2 casas, como no deck original (por exemplo, `476.18 0.00 0.00 0.00 0.00`), e, nos demais, na forma mais curta com até 7 algarismos significativos, reduzida a 6 ou 5 com aviso quando a linha não cabe. A leitura não muda.
+
 ## [1.17.2] - 2026-11-14
 
 ### Modificado
