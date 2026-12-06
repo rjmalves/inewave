@@ -9,9 +9,15 @@ e este projeto adere ao [Versionamento Semantico](https://semver.org/lang/pt-BR/
 
 ### Adicionado
 
+- `micropenalidades.dat`: classe `Micropenalidades` para o arquivo de nome fixo que o NEWAVE lê do diretório do caso a partir da versão 31.2.1_ft, sem que ele seja listado no `arquivos.dat`. As propriedades `intercambio`, `vertimento_fio_dagua`, `vertimento_controlavel`, `vertimento_periodos_individualizados`, `turbinamento_periodos_individualizados`, `corte_geracao_eolica`, `excesso_energia` e `volume_desviado_canal_desvio` dão as micropenalidades em $/MWh e são `None` quando a linha não existe ou o valor não pode ser lido. As linhas são identificadas pelo rótulo, e uma linha de rótulo desconhecido é mantida na escrita. O arquivo lido é escrito com os mesmos bytes enquanto nenhum valor muda. Um valor alterado é escrito nas 7 colunas do campo, sem o zero antes do ponto, como no arquivo de exemplo, e um valor que não cabe nelas é recusado com `ValueError`. Alterar uma micropenalidade cuja linha não existe acrescenta a linha na ordem do exemplo. O formato vem de um arquivo de exemplo, sem a definição do manual do NEWAVE.
+
+- `dger.dat`: linhas 105 (`SAZ. GTMIN E GTMAX`) e 106 (`SOLVER`), lidas pelas propriedades `Dger.sazonaliza_gtmin_gtmax` (0 para os períodos pré e pós estudo não sazonais, 1 para sazonais) e `Dger.solver` (1 para COIN-OR, 2 para CPLEX e 3 para GUROBI). As duas são `None` nos decks que não têm essas linhas.
+
 - `newave.tim`: propriedades do cabeçalho em `Newavetim`: `biblioteca_pl`, `caso`, `data_hora_inicio`, `data_hora_inicio_politica`, `numero_processos`, `numero_nos`, `tipo_execucao`, `iteracoes_minimo` e `iteracoes_maximo`, cada uma `None` quando a linha não existe no arquivo ou não pode ser lida, como os valores ilegíveis dos demais arquivos. As datas são lidas como escritas, sem fuso. `data_hora_inicio_politica` só existe nas versões que escrevem o início do processo iterativo, como a 31.5. Os testes leem arquivos completos das versões 30.0.4, 31.0.2 e 31.5. [#136](https://github.com/rjmalves/inewave/pull/136) (@renanmaciel-84).
 
 ### Corrigido
+
+- `dger.dat`: `Dger.write` escrevia todas as linhas conhecidas, mesmo as que não existiam no arquivo lido, e um deck da versão 30, que termina na linha 102, ganhava duas linhas em branco no fim. As linhas finais que não existiam no arquivo lido deixam de ser escritas, a não ser que recebam valor por um setter; nesse caso, as linhas anteriores a ela também são escritas, em branco. Uma linha final em branco no arquivo lido, que é lida da mesma forma que uma linha ausente, também deixa de ser escrita.
 
 - `newave.tim`: `Newavetim.versao_modelo` lia 16 colunas a partir da coluna 78 e cortava uma versão mais longa. Passa a ler a versão inteira, até o primeiro espaço. As versões vistas até hoje, com até 13 caracteres, como `31.0.2_centos`, são lidas como antes. [#136](https://github.com/rjmalves/inewave/pull/136).
 
