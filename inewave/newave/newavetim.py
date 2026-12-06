@@ -100,11 +100,11 @@ class Newavetim(BlockFile):
             informa
         :rtype: str | None
         """
-        b = self.data.get_blocks_of_type(BlocoBibliotecaPLTim)
-        if isinstance(b, BlocoBibliotecaPLTim):
+        b = next(self.data.of_type(BlocoBibliotecaPLTim), None)
+        if b is not None:
             return b.data
-        v = self.data.get_blocks_of_type(BlocoVersaoModeloTim)
-        if isinstance(v, BlocoVersaoModeloTim):
+        v = next(self.data.of_type(BlocoVersaoModeloTim), None)
+        if v is not None:
             return v.biblioteca_pl
         return None
 
@@ -116,10 +116,8 @@ class Newavetim(BlockFile):
         :return: O nome do caso, ou `None` se o arquivo não o informa
         :rtype: str | None
         """
-        b = self.data.get_blocks_of_type(BlocoCasoTim)
-        if isinstance(b, BlocoCasoTim):
-            return b.data
-        return None
+        b = next(self.data.of_type(BlocoCasoTim), None)
+        return b.data if b is not None else None
 
     @property
     def data_hora_inicio(self) -> Optional[datetime]:
@@ -129,12 +127,11 @@ class Newavetim(BlockFile):
         o arquivo foi escrito.
 
         :return: A data e hora, ou `None` se o arquivo não as informa
+            ou se a linha não pode ser lida
         :rtype: datetime | None
         """
-        for b in self.data.of_type(BlocoDataHoraTim):
-            if not isinstance(b.previous, BlocoInicioPoliticaTim):
-                return b.data
-        return None
+        b = next(self.data.of_type(BlocoDataHoraTim), None)
+        return b.data if b is not None else None
 
     @property
     def data_hora_inicio_politica(self) -> Optional[datetime]:
@@ -145,12 +142,11 @@ class Newavetim(BlockFile):
         Somente algumas versões do NEWAVE escrevem essa linha.
 
         :return: A data e hora, ou `None` se o arquivo não as informa
+            ou se a linha não pode ser lida
         :rtype: datetime | None
         """
-        for b in self.data.of_type(BlocoDataHoraTim):
-            if isinstance(b.previous, BlocoInicioPoliticaTim):
-                return b.data
-        return None
+        b = next(self.data.of_type(BlocoInicioPoliticaTim), None)
+        return b.data if b is not None else None
 
     @property
     def numero_processos(self) -> Optional[int]:
@@ -159,13 +155,13 @@ class Newavetim(BlockFile):
         escrito no arquivo.
 
         :return: O número de processos, ou `None` se o arquivo não o
-            informa
+            informa ou se a linha não pode ser lida
         :rtype: int | None
         """
-        b = self.data.get_blocks_of_type(BlocoNumeroProcessosTim)
-        if isinstance(b, BlocoNumeroProcessosTim):
-            return b.data[0]
-        return None
+        b = next(self.data.of_type(BlocoNumeroProcessosTim), None)
+        if b is None or b.data is None:
+            return None
+        return b.data[0]
 
     @property
     def numero_nos(self) -> Optional[int]:
@@ -174,12 +170,13 @@ class Newavetim(BlockFile):
         executado, como escrito no arquivo.
 
         :return: O número de nós, ou `None` se o arquivo não o informa
+            ou se a linha não pode ser lida
         :rtype: int | None
         """
-        b = self.data.get_blocks_of_type(BlocoNumeroProcessosTim)
-        if isinstance(b, BlocoNumeroProcessosTim):
-            return b.data[1]
-        return None
+        b = next(self.data.of_type(BlocoNumeroProcessosTim), None)
+        if b is None or b.data is None:
+            return None
+        return b.data[1]
 
     @property
     def tipo_execucao(self) -> Optional[str]:
@@ -190,10 +187,8 @@ class Newavetim(BlockFile):
             informa
         :rtype: str | None
         """
-        b = self.data.get_blocks_of_type(BlocoTipoExecucaoTim)
-        if isinstance(b, BlocoTipoExecucaoTim):
-            return b.data
-        return None
+        b = next(self.data.of_type(BlocoTipoExecucaoTim), None)
+        return b.data if b is not None else None
 
     @property
     def iteracoes_minimo(self) -> Optional[int]:
@@ -205,10 +200,10 @@ class Newavetim(BlockFile):
             não o informa
         :rtype: int | None
         """
-        b = self.data.get_blocks_of_type(BlocoIteracoesMinMaxTim)
-        if isinstance(b, BlocoIteracoesMinMaxTim):
-            return b.data[0]
-        return None
+        b = next(self.data.of_type(BlocoIteracoesMinMaxTim), None)
+        if b is None or b.data is None:
+            return None
+        return b.data[0]
 
     @property
     def iteracoes_maximo(self) -> Optional[int]:
@@ -220,7 +215,7 @@ class Newavetim(BlockFile):
             não o informa
         :rtype: int | None
         """
-        b = self.data.get_blocks_of_type(BlocoIteracoesMinMaxTim)
-        if isinstance(b, BlocoIteracoesMinMaxTim):
-            return b.data[1]
-        return None
+        b = next(self.data.of_type(BlocoIteracoesMinMaxTim), None)
+        if b is None or b.data is None:
+            return None
+        return b.data[1]

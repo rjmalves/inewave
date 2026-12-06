@@ -202,7 +202,8 @@ class BlocoTemposIteracoesTim(Block):
 class _BlocoLinhaTim(Block):
     """
     Bloco de uma única linha do cabeçalho do arquivo `newave.tim`.
-    As subclasses definem `BEGIN_PATTERN` e `_converte`.
+    As subclasses definem `BEGIN_PATTERN` e `_converte`, que retorna
+    `None` quando a linha não pode ser lida.
     """
 
     __slots__: List[str] = []
@@ -217,23 +218,24 @@ class _BlocoLinhaTim(Block):
     def _converte(self, linha: str) -> Any:
         raise NotImplementedError
 
-    @staticmethod
-    def _casa(
-        padrao: "re.Pattern[str]", linha: str, propriedade: str
-    ) -> "re.Match[str]":
-        m = padrao.match(linha)
-        if m is None:
-            raise ValueError(
-                f"{propriedade}: linha ilegível: {linha.strip()!r}"
-            )
-        return m
-
     # Override
     def read(self, file: IO[Any], *args: Any, **kwargs: Any) -> None:  # type: ignore[override]  # signature extends base class
         self.data = self._converte(file.readline())
 
 
-class BlocoBibliotecaPLTim(_BlocoLinhaTim):
+class _BlocoTextoTim(_BlocoLinhaTim):
+    """
+    Bloco de uma linha `Rotulo: texto` do cabeçalho do arquivo
+    `newave.tim`, cujo dado é o texto depois dos dois pontos.
+    """
+
+    __slots__: List[str] = []
+
+    def _converte(self, linha: str) -> str:
+        return linha.split(":", 1)[1].strip()
+
+
+class BlocoBibliotecaPLTim(_BlocoTextoTim):
     """
     Bloco com a biblioteca de PLs do NEWAVE, escrita em uma linha
     própria no cabeçalho do arquivo `newave.tim`.
@@ -243,11 +245,8 @@ class BlocoBibliotecaPLTim(_BlocoLinhaTim):
 
     BEGIN_PATTERN = r"^Biblioteca Solucao PLs:"
 
-    def _converte(self, linha: str) -> str:
-        return linha.split(":", 1)[1].strip()
 
-
-class BlocoCasoTim(_BlocoLinhaTim):
+class BlocoCasoTim(_BlocoTextoTim):
     """
     Bloco com o nome do caso obtido no arquivo `newave.tim`.
     """
@@ -256,13 +255,40 @@ class BlocoCasoTim(_BlocoLinhaTim):
 
     BEGIN_PATTERN = r"^Caso:"
 
-    def _converte(self, linha: str) -> str:
-        return linha.split(":", 1)[1].strip()
+
+_DATA_HORA = re.compile(
+    r"Data:\s*(\d{2})-(\d{2})-(\d{4})"
+    r"\s+Hora:\s*(\d+)h\s*(\d+)min\s*(\d+)\.(\d+)sec"
+)
+
+
+def _le_data_hora(linha: str) -> Optional[datetime]:
+    """
+    Lê uma linha como `Data: 03-11-2026    Hora: 01h 15min 40.046sec`,
+    ou retorna `None` se ela não pode ser lida.
+    """
+    m = _DATA_HORA.match(linha)
+    if m is None:
+        return None
+    dia, mes, ano, hora, minuto, segundo, fracao = m.groups()
+    try:
+        return datetime(
+            int(ano),
+            int(mes),
+            int(dia),
+            int(hora),
+            int(minuto),
+            int(segundo),
+            int(fracao.ljust(6, "0")),
+        )
+    except ValueError:
+        return None
 
 
 class BlocoDataHoraTim(_BlocoLinhaTim):
     """
-    Bloco com uma data e hora do arquivo `newave.tim`, como
+    Bloco com a data e hora do início da execução, escritas no
+    cabeçalho do arquivo `newave.tim` como
     `Data: 03-11-2026    Hora: 01h 15min 40.046sec`.
     """
 
@@ -270,45 +296,38 @@ class BlocoDataHoraTim(_BlocoLinhaTim):
 
     BEGIN_PATTERN = r"^Data:"
 
-    __PROPRIEDADES = "data_hora_inicio ou data_hora_inicio_politica"
-    __DATA_HORA = re.compile(
-        r"Data:\s*(\d{2})-(\d{2})-(\d{4})"
-        r"\s+Hora:\s*(\d+)h\s*(\d+)min\s*(\d+)\.(\d+)sec"
-    )
-
-    def _converte(self, linha: str) -> datetime:
-        dia, mes, ano, hora, minuto, segundo, fracao = self._casa(
-            self.__DATA_HORA, linha, self.__PROPRIEDADES
-        ).groups()
-        try:
-            return datetime(
-                int(ano),
-                int(mes),
-                int(dia),
-                int(hora),
-                int(minuto),
-                int(segundo),
-                int(fracao.ljust(6, "0")),
-            )
-        except ValueError as e:
-            raise ValueError(
-                f"{self.__PROPRIEDADES}: data ilegível: {linha.strip()!r}"
-            ) from e
+    def _converte(self, linha: str) -> Optional[datetime]:
+        return _le_data_hora(linha)
 
 
 class BlocoInicioPoliticaTim(_BlocoLinhaTim):
     """
-    Bloco com a linha que antecede a data e hora do início do
-    processo iterativo do cálculo da política, escrita por
-    algumas versões do NEWAVE no arquivo `newave.tim`.
+    Bloco com a data e hora do início do processo iterativo do
+    cálculo da política, escritas por algumas versões do NEWAVE no
+    arquivo `newave.tim` na linha `Data:` que segue a linha
+    `Inicio do processo iterativo ...`, depois de eventuais linhas
+    em branco. O dado é `None` quando a linha seguinte não é uma
+    linha `Data:` ou não pode ser lida.
     """
 
     __slots__: List[str] = []
 
     BEGIN_PATTERN = r"^Inicio do processo iterativo"
 
-    def _converte(self, linha: str) -> str:
-        return linha.strip()
+    # Override
+    def read(self, file: IO[Any], *args: Any, **kwargs: Any) -> None:  # type: ignore[override]  # signature extends base class
+        file.readline()
+        posicao = file.tell()
+        linha = file.readline()
+        while linha and not linha.strip():
+            posicao = file.tell()
+            linha = file.readline()
+        if BlocoDataHoraTim.begins(linha):
+            self.data = _le_data_hora(linha)
+        else:
+            # A linha pode iniciar outro bloco: volta para que seja lida.
+            file.seek(posicao)
+            self.data = None
 
 
 class BlocoNumeroProcessosTim(_BlocoLinhaTim):
@@ -322,17 +341,18 @@ class BlocoNumeroProcessosTim(_BlocoLinhaTim):
 
     BEGIN_PATTERN = r"^Numero de Processos:"
 
-    __PROPRIEDADES = "numero_processos e numero_nos"
     __PROCESSOS = re.compile(
         r"^Numero de Processos:\s*(\d+)\s*\(\s*(\d+)\s*no\(s\)\s*\)"
     )
 
-    def _converte(self, linha: str) -> Tuple[int, int]:
-        m = self._casa(self.__PROCESSOS, linha, self.__PROPRIEDADES)
+    def _converte(self, linha: str) -> Optional[Tuple[int, int]]:
+        m = self.__PROCESSOS.match(linha)
+        if m is None:
+            return None
         return int(m.group(1)), int(m.group(2))
 
 
-class BlocoTipoExecucaoTim(_BlocoLinhaTim):
+class BlocoTipoExecucaoTim(_BlocoTextoTim):
     """
     Bloco com o tipo de execução do NEWAVE obtido no
     arquivo `newave.tim`.
@@ -341,9 +361,6 @@ class BlocoTipoExecucaoTim(_BlocoLinhaTim):
     __slots__: List[str] = []
 
     BEGIN_PATTERN = r"^Tipo de Execucao:"
-
-    def _converte(self, linha: str) -> str:
-        return linha.split(":", 1)[1].strip()
 
 
 class BlocoIteracoesMinMaxTim(_BlocoLinhaTim):
@@ -357,9 +374,10 @@ class BlocoIteracoesMinMaxTim(_BlocoLinhaTim):
 
     BEGIN_PATTERN = r"^\s+Iteracoes:\s+\d+\s+\d+\s+\(\s*Min/Max"
 
-    __PROPRIEDADES = "iteracoes_minimo e iteracoes_maximo"
     __ITERACOES = re.compile(r"^\s+Iteracoes:\s+(\d+)\s+(\d+)\s+\(\s*Min/Max")
 
-    def _converte(self, linha: str) -> Tuple[int, int]:
-        m = self._casa(self.__ITERACOES, linha, self.__PROPRIEDADES)
+    def _converte(self, linha: str) -> Optional[Tuple[int, int]]:
+        m = self.__ITERACOES.match(linha)
+        if m is None:
+            return None
         return int(m.group(1)), int(m.group(2))

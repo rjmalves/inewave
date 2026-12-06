@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from inewave.newave.modelos.newavetim import (
+    BlocoInicioPoliticaTim,
     BlocoTemposEtapasTim,
     BlocoTemposIteracoesTim,
     BlocoVersaoModeloTim,
@@ -179,11 +180,40 @@ PROPRIEDADES_CABECALHO = [
 ]
 
 
-def _le_cabecalho(linhas: list[str]) -> dict[str, Any]:
+CABECALHO_2863 = {
+    "versao_modelo": "28.6.3_CPAMP",
+    "biblioteca_pl": None,
+    "caso": "PMO MARCO - 2020  27/2/2020 13:13:47  Niveis para 29/02 NW Versao 27",
+    "data_hora_inicio": datetime(2022, 8, 13, 11, 1, 8, 429000),
+    "data_hora_inicio_politica": None,
+    "numero_processos": 72,
+    "numero_nos": 9,
+    "tipo_execucao": "Politica e Simulacao Final",
+    "iteracoes_minimo": 30,
+    "iteracoes_maximo": 50,
+}
+
+DATA_HORA_INICIO_315 = datetime(2026, 9, 9, 17, 45, 50, 396000)
+DATA_HORA_INICIO_POLITICA_315 = datetime(2026, 9, 9, 18, 0, 15, 188000)
+
+
+def _le_newavetim(linhas: list[str]) -> Newavetim:
     m: MagicMock = mock_open(read_data="".join(linhas))
     with patch("builtins.open", m):
-        nt = Newavetim.read(ARQ_TESTE)
+        return Newavetim.read(ARQ_TESTE)
+
+
+def _le_cabecalho(linhas: list[str]) -> dict[str, Any]:
+    nt = _le_newavetim(linhas)
     return {p: getattr(nt, p) for p in PROPRIEDADES_CABECALHO}
+
+
+def _indice_inicio_politica(linhas: list[str]) -> int:
+    return next(
+        i
+        for i, linha in enumerate(linhas)
+        if linha.startswith("Inicio do processo iterativo")
+    )
 
 
 def test_cabecalho_3004():
@@ -221,8 +251,8 @@ def test_cabecalho_315():
         "versao_modelo": "31.5_COIN_FT",
         "biblioteca_pl": "COIN versao 1.16",
         "caso": "caso de teste",
-        "data_hora_inicio": datetime(2026, 9, 9, 17, 45, 50, 396000),
-        "data_hora_inicio_politica": datetime(2026, 9, 9, 18, 0, 15, 188000),
+        "data_hora_inicio": DATA_HORA_INICIO_315,
+        "data_hora_inicio_politica": DATA_HORA_INICIO_POLITICA_315,
         "numero_processos": 64,
         "numero_nos": 1,
         "tipo_execucao": "Politica e Simulacao Final",
@@ -232,18 +262,7 @@ def test_cabecalho_315():
 
 
 def test_cabecalho_2863():
-    assert _le_cabecalho(MockNewaveTim) == {
-        "versao_modelo": "28.6.3_CPAMP",
-        "biblioteca_pl": None,
-        "caso": "PMO MARCO - 2020  27/2/2020 13:13:47  Niveis para 29/02 NW Versao 27",
-        "data_hora_inicio": datetime(2022, 8, 13, 11, 1, 8, 429000),
-        "data_hora_inicio_politica": None,
-        "numero_processos": 72,
-        "numero_nos": 9,
-        "tipo_execucao": "Politica e Simulacao Final",
-        "iteracoes_minimo": 30,
-        "iteracoes_maximo": 50,
-    }
+    assert _le_cabecalho(MockNewaveTim) == CABECALHO_2863
 
 
 def test_cabecalho_so_versao():
@@ -261,14 +280,70 @@ def test_cabecalho_so_versao():
     }
 
 
-def test_cabecalho_ilegivel():
+@pytest.mark.parametrize(
+    "inicio, linha, propriedades",
+    [
+        (
+            "Numero de Processos:",
+            "Numero de Processos:   xx\n",
+            ["numero_processos", "numero_nos"],
+        ),
+        ("Data:", "Data: 13-08-2022    Hora: xx\n", ["data_hora_inicio"]),
+        (
+            "Data:",
+            "Data: 31-02-2022    Hora: 11h 01min 08.429sec\n",
+            ["data_hora_inicio"],
+        ),
+    ],
+)
+def test_cabecalho_ilegivel(inicio: str, linha: str, propriedades: list[str]):
     linhas = [
-        "Numero de Processos:   xx\n"
-        if linha.startswith("Numero de Processos:")
-        else linha
-        for linha in MockNewaveTim
+        linha if original.startswith(inicio) else original
+        for original in MockNewaveTim
     ]
-    m: MagicMock = mock_open(read_data="".join(linhas))
+    nt = _le_newavetim(linhas)
+    assert {p: getattr(nt, p) for p in PROPRIEDADES_CABECALHO} == {
+        **CABECALHO_2863,
+        **{p: None for p in propriedades},
+    }
+    assert nt.tempos_etapas is not None
+    assert nt.tempos_etapas.equals(_le_newavetim(MockNewaveTim).tempos_etapas)
+
+
+def test_cabecalho_politica_apos_linha_em_branco():
+    linhas = list(MockNewaveTim315)
+    linhas.insert(_indice_inicio_politica(linhas) + 1, "\n")
+    nt = _le_newavetim(linhas)
+    assert nt.data_hora_inicio == DATA_HORA_INICIO_315
+    assert nt.data_hora_inicio_politica == DATA_HORA_INICIO_POLITICA_315
+
+
+def test_cabecalho_politica_sem_data():
+    linhas = list(MockNewaveTim315)
+    del linhas[_indice_inicio_politica(linhas) + 1]
+    nt = _le_newavetim(linhas)
+    assert nt.data_hora_inicio == DATA_HORA_INICIO_315
+    assert nt.data_hora_inicio_politica is None
+
+
+def test_bloco_inicio_politica_sem_data_nao_consome_a_linha_seguinte():
+    m: MagicMock = mock_open(
+        read_data="Inicio do processo iterativo para calculo da Politica"
+        " Operativa\n\nCaso: caso de teste\n"
+    )
+    b = BlocoInicioPoliticaTim()
     with patch("builtins.open", m):
-        with pytest.raises(ValueError, match="numero_processos"):
-            Newavetim.read(ARQ_TESTE)
+        with open("", "") as fp:
+            b.read(fp)
+            seguinte = fp.readline()
+    assert b.data is None
+    assert seguinte == "Caso: caso de teste\n"
+
+
+def test_cabecalho_linha_repetida_usa_a_primeira():
+    linhas = list(MockNewaveTim3004)
+    indice_caso = next(
+        i for i, linha in enumerate(linhas) if linha.startswith("Caso:")
+    )
+    linhas.insert(indice_caso + 1, "Caso: outro caso\n")
+    assert _le_newavetim(linhas).caso == "caso de teste"
