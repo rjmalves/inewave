@@ -13,9 +13,13 @@ e este projeto adere ao [Versionamento Semantico](https://semver.org/lang/pt-BR/
 
 - `dger.dat`: linhas 105 (`SAZ. GTMIN E GTMAX`) e 106 (`SOLVER`), lidas pelas propriedades `Dger.sazonaliza_gtmin_gtmax` (0 para os períodos pré e pós estudo não sazonais, 1 para sazonais) e `Dger.solver` (1 para COIN-OR, 2 para CPLEX e 3 para GUROBI). As duas são `None` nos decks que não têm essas linhas.
 
+- `dger.dat`: propriedade `Dger.impressao_desvios_fpha`, com o segundo campo da linha 96 (`FUNCAO DE PROD. UHE`), a impressão dos desvios da FPHA (0 para não imprimir, 1 para imprimir). No leiaute antigo da linha, com um único campo, o valor lido vem do comentário.
+
 - `newave.tim`: propriedades do cabeçalho em `Newavetim`: `biblioteca_pl`, `caso`, `data_hora_inicio`, `data_hora_inicio_politica`, `numero_processos`, `numero_nos`, `tipo_execucao`, `iteracoes_minimo` e `iteracoes_maximo`, cada uma `None` quando a linha não existe no arquivo ou não pode ser lida, como os valores ilegíveis dos demais arquivos. As datas são lidas como escritas, sem fuso. `data_hora_inicio_politica` só existe nas versões que escrevem o início do processo iterativo, como a 31.5. Os testes leem arquivos completos das versões 30.0.4, 31.0.2 e 31.5. [#136](https://github.com/rjmalves/inewave/pull/136) (@renanmaciel-84).
 
 ### Corrigido
+
+- `dger.dat`: `Dger.write` cortava os comentários das linhas 67 (`REAMOST. CENARIOS`), 86 (`GERACAO EOLICA`) e 96 (`FUNCAO DE PROD. UHE`), e trocava o comentário da linha 70 (`IMPRESSAO AFL/VENTO`) pelos seus últimos 29 caracteres a partir da coluna 140. Na linha 96, o segundo campo era lido como parte do comentário e escrito uma coluna à esquerda, na coluna 29 em vez da 30. Os campos de comentário dessas linhas passam a começar na coluna do comentário dos decks e a caber o comentário inteiro, e o segundo campo da linha 96 passa a ser lido como valor. Os valores das demais propriedades não mudam.
 
 - `dger.dat`: `Dger.write` escrevia todas as linhas conhecidas, mesmo as que não existiam no arquivo lido, e um deck da versão 30, que termina na linha 102, ganhava duas linhas em branco no fim. As linhas finais que não existiam no arquivo lido deixam de ser escritas, a não ser que recebam valor por um setter; nesse caso, as linhas anteriores a ela também são escritas, em branco. Uma linha final em branco no arquivo lido, que é lida da mesma forma que uma linha ausente, também deixa de ser escrita.
 
