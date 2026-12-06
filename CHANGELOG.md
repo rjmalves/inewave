@@ -7,6 +7,8 @@ e este projeto adere ao [Versionamento Semantico](https://semver.org/lang/pt-BR/
 
 ## [Não lançado]
 
+## [1.18.0] - 2026-12-06
+
 ### Adicionado
 
 - `micropenalidades.dat`: classe `Micropenalidades` para o arquivo de nome fixo que o NEWAVE lê do diretório do caso a partir da versão 31.2.1_ft, sem que ele seja listado no `arquivos.dat`. As propriedades `intercambio`, `vertimento_fio_dagua`, `vertimento_controlavel`, `vertimento_periodos_individualizados`, `turbinamento_periodos_individualizados`, `corte_geracao_eolica`, `excesso_energia` e `volume_desviado_canal_desvio` dão as micropenalidades em $/MWh e são `None` quando a linha não existe ou o valor não pode ser lido. As linhas são identificadas pelo rótulo, e uma linha de rótulo desconhecido é mantida na escrita. O arquivo lido é escrito com os mesmos bytes enquanto nenhum valor muda. Um valor alterado é escrito nas 7 colunas do campo, sem o zero antes do ponto, como no arquivo de exemplo, e um valor que não cabe nelas é recusado com `ValueError`. Alterar uma micropenalidade cuja linha não existe acrescenta a linha na ordem do exemplo. O formato vem de um arquivo de exemplo, sem a definição do manual do NEWAVE.
@@ -589,6 +591,7 @@ e este projeto adere ao [Versionamento Semantico](https://semver.org/lang/pt-BR/
 - Arquivos do NWLISTOP processados para formato normal de séries temporais
 - Dependência da cfinterface atualizada para [v1.5.2](https://github.com/rjmalves/cfi/releases/tag/v1.5.2)
 
+[1.18.0]: https://github.com/rjmalves/inewave/compare/v1.17.2...v1.18.0
 [1.17.2]: https://github.com/rjmalves/inewave/compare/v1.17.1...v1.17.2
 [1.17.1]: https://github.com/rjmalves/inewave/compare/v1.17.0...v1.17.1
 [1.17.0]: https://github.com/rjmalves/inewave/compare/v1.16.2...v1.17.0
