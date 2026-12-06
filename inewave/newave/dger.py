@@ -1,5 +1,8 @@
-from typing import List, Optional, TypeVar
+from copy import deepcopy
+from io import StringIO
+from typing import IO, Any, List, Optional, TypeVar, Union
 
+from cfinterface.components.section import Section
 from cfinterface.files.sectionfile import SectionFile
 
 # from inewave.newave.modelos.dger import BlocoCompensacaoCorrelacaoCruzada
@@ -93,11 +96,13 @@ from inewave.newave.modelos.dger import (
     BlocoRiscoDeficit,
     BlocoSAR,
     BlocoSazonalizarCfugaCmont,
+    BlocoSazonalizarGtminGtmax,
     BlocoSazonalizarVmaxT,
     BlocoSazonalizarVminP,
     BlocoSazonalizarVminT,
     BlocoSelecaoCortes,
     BlocoSimFinalComData,
+    BlocoSolver,
     BlocoTaxaDesconto,
     BlocoTendenciaHidrologica,
     BlocoTipoExecucao,
@@ -108,6 +113,16 @@ from inewave.newave.modelos.dger import (
     BlocoVolInicialSubsistema,
     BlocoZSUPMinConvergencia,
 )
+
+
+def _secao_ausente(secao: Section) -> bool:
+    """
+    Verifica se uma seção tem o conteúdo de uma linha lida após o fim
+    do arquivo.
+    """
+    vazia = type(secao)()
+    vazia.read(StringIO(""))
+    return secao == vazia
 
 
 class Dger(SectionFile):
@@ -225,7 +240,32 @@ class Dger(SectionFile):
         BlocoTratamentoCortes,
         BlocoEliminacaoCortes,
         BlocoCalculaProdtMediaSin,
+        BlocoSazonalizarGtminGtmax,
+        BlocoSolver,
     ]
+
+    def write(self, to: Union[str, IO[Any]], *args: Any, **kwargs: Any) -> None:
+        """
+        Escreve o arquivo `dger.dat`.
+
+        As linhas finais que não existiam no arquivo lido não são
+        escritas: um `dger.dat` de uma versão do NEWAVE que ainda não
+        tinha as últimas opções é escrito com o mesmo número de linhas.
+        Uma linha final que recebeu valor por meio de um setter é
+        escrita, assim como as linhas anteriores a ela. Uma linha final
+        em branco no arquivo lido também não é escrita, pois é lida da
+        mesma forma que uma linha ausente.
+
+        :param to: O caminho do arquivo ou o buffer de escrita
+        :type to: str | IO
+        """
+        dados = deepcopy(self.data)
+        secoes = list(dados)
+        for secao in reversed(secoes[1:]):
+            if not _secao_ausente(secao):
+                break
+            dados.remove(secao)
+        SectionFile.write(Dger(dados), to, *args, **kwargs)
 
     @property
     def nome_caso(self) -> Optional[str]:
@@ -2562,4 +2602,47 @@ class Dger(SectionFile):
     def calcula_prodt_media_sin(self, dado: int) -> None:
         b = self.data.get_sections_of_type(BlocoCalculaProdtMediaSin)
         if isinstance(b, BlocoCalculaProdtMediaSin):
+            b.valor = dado
+
+    @property
+    def sazonaliza_gtmin_gtmax(self) -> Optional[int]:
+        """
+        Configuração da linha número 105 do arquivo `dger.dat`.
+
+        Sazonalização da geração térmica mínima e máxima nos períodos
+        pré e pós estudo (0 - não sazonal, 1 - sazonal).
+
+        :return: O valor do campo
+        :rtype: int | None
+        """
+        b = self.data.get_sections_of_type(BlocoSazonalizarGtminGtmax)
+        if isinstance(b, BlocoSazonalizarGtminGtmax):
+            return b.valor
+        return None
+
+    @sazonaliza_gtmin_gtmax.setter
+    def sazonaliza_gtmin_gtmax(self, dado: int) -> None:
+        b = self.data.get_sections_of_type(BlocoSazonalizarGtminGtmax)
+        if isinstance(b, BlocoSazonalizarGtminGtmax):
+            b.valor = dado
+
+    @property
+    def solver(self) -> Optional[int]:
+        """
+        Configuração da linha número 106 do arquivo `dger.dat`.
+
+        Resolvedor de PL usado (1 - COIN-OR, 2 - CPLEX, 3 - GUROBI).
+
+        :return: O valor do campo
+        :rtype: int | None
+        """
+        b = self.data.get_sections_of_type(BlocoSolver)
+        if isinstance(b, BlocoSolver):
+            return b.valor
+        return None
+
+    @solver.setter
+    def solver(self, dado: int) -> None:
+        b = self.data.get_sections_of_type(BlocoSolver)
+        if isinstance(b, BlocoSolver):
             b.valor = dado
