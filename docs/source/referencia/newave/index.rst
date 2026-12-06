@@ -52,6 +52,7 @@ dados armazenados nos respectivos registros.
    Ghmin
    Hidr
    Manutt
+   Micropenalidades
    Modif
    Newavetim
    NwvAvlEvap
@@ -91,6 +92,7 @@ dados armazenados nos respectivos registros.
    arquivos/ree
    arquivos/sistema
    arquivos/penalid
+   arquivos/micropenalidades
    arquivos/patamar
    arquivos/pmo
    arquivos/forwarh

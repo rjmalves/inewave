@@ -53,6 +53,7 @@ if TYPE_CHECKING:
     from .hidr import Hidr as Hidr
     from .itaipu import Itaipu as Itaipu
     from .manutt import Manutt as Manutt
+    from .micropenalidades import Micropenalidades as Micropenalidades
     from .modif import Modif as Modif
     from .newavetim import Newavetim as Newavetim
     from .nwv_avl_evap import NwvAvlEvap as NwvAvlEvap
@@ -122,6 +123,7 @@ _LAZY_IMPORTS: dict[str, str] = {
     "Hidr": "hidr",
     "Itaipu": "itaipu",
     "Manutt": "manutt",
+    "Micropenalidades": "micropenalidades",
     "Modif": "modif",
     "Newavetim": "newavetim",
     "Parp": "parp",
