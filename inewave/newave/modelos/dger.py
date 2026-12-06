@@ -6266,3 +6266,119 @@ class BlocoCalculaProdtMediaSin(Section):
     @valor.setter
     def valor(self, v: int) -> None:
         self.data[1] = v
+
+
+class BlocoSazonalizarGtminGtmax(Section):
+    """
+    Bloco com a escolha de sazonalizar a geração térmica mínima e máxima
+    nos períodos pré e pós estudo, existente no arquivo `dger.dat` do NEWAVE.
+    """
+
+    __slots__ = ["__linha"]
+
+    def __init__(
+        self,
+        previous: Optional[Any] = None,
+        next: Optional[Any] = None,
+        data: Optional[Any] = None,
+    ) -> None:
+        super().__init__(previous, next, data)
+        self.__linha = Line(
+            [
+                LiteralField(24, 0),
+                IntegerField(1, 24),
+                LiteralField(148, 28),
+            ]
+        )
+
+    def __eq__(self, o: object) -> bool:
+        if not isinstance(o, BlocoSazonalizarGtminGtmax):
+            return False
+        bloco: BlocoSazonalizarGtminGtmax = o
+        if not all(
+            [
+                isinstance(self.data, list),
+                isinstance(o.data, list),
+            ]
+        ):
+            return False
+        else:
+            return self.data == bloco.data
+
+    def read(self, file: IO[Any], *args: Any, **kwargs: Any) -> None:  # type: ignore[override]  # signature extends base class
+        self.data = self.__linha.read(file.readline())
+
+    def write(self, file: IO[Any], *args: Any, **kwargs: Any) -> None:  # type: ignore[override]  # signature extends base class
+        file.write(self.__linha.write(self.data))
+
+    @property
+    def valor(self) -> Optional[int]:
+        """
+        O valor da opção configurada
+
+        :return: A sazonalização ou não de GTMIN e GTMAX
+        :rtype: int | None
+        """
+        return self.data[1]
+
+    @valor.setter
+    def valor(self, v: int) -> None:
+        self.data[1] = v
+
+
+class BlocoSolver(Section):
+    """
+    Bloco com a escolha do resolvedor de PL, existente no arquivo
+    `dger.dat` do NEWAVE.
+    """
+
+    __slots__ = ["__linha"]
+
+    def __init__(
+        self,
+        previous: Optional[Any] = None,
+        next: Optional[Any] = None,
+        data: Optional[Any] = None,
+    ) -> None:
+        super().__init__(previous, next, data)
+        self.__linha = Line(
+            [
+                LiteralField(24, 0),
+                IntegerField(1, 24),
+                LiteralField(148, 28),
+            ]
+        )
+
+    def __eq__(self, o: object) -> bool:
+        if not isinstance(o, BlocoSolver):
+            return False
+        bloco: BlocoSolver = o
+        if not all(
+            [
+                isinstance(self.data, list),
+                isinstance(o.data, list),
+            ]
+        ):
+            return False
+        else:
+            return self.data == bloco.data
+
+    def read(self, file: IO[Any], *args: Any, **kwargs: Any) -> None:  # type: ignore[override]  # signature extends base class
+        self.data = self.__linha.read(file.readline())
+
+    def write(self, file: IO[Any], *args: Any, **kwargs: Any) -> None:  # type: ignore[override]  # signature extends base class
+        file.write(self.__linha.write(self.data))
+
+    @property
+    def valor(self) -> Optional[int]:
+        """
+        O valor da opção configurada
+
+        :return: O resolvedor escolhido (1 - COIN-OR, 2 - CPLEX, 3 - GUROBI)
+        :rtype: int | None
+        """
+        return self.data[1]
+
+    @valor.setter
+    def valor(self, v: int) -> None:
+        self.data[1] = v

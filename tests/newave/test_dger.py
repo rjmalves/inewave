@@ -1,6 +1,8 @@
 # Rotinas de testes associadas ao arquivo dger.dat do NEWAVE
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from inewave.newave.dger import Dger
 from tests.mocks.arquivos.dger import MockDger
 from tests.mocks.mock_open import mock_open
@@ -147,6 +149,8 @@ def test_atributos_nao_encontrados_dger():
         assert d.periodos_manutencao_cortes == [None, None, None]
         assert d.eliminacao_cortes is None
         assert d.calcula_prodt_media_sin is None
+        assert d.sazonaliza_gtmin_gtmax is None
+        assert d.solver is None
 
 
 def test_atributos_encontrados_dger():
@@ -1462,6 +1466,63 @@ def test_calc_prodt_media_sin():
         novo_valor = 1
         d.calcula_prodt_media_sin = novo_valor
         assert d.calcula_prodt_media_sin == novo_valor
+
+
+def test_sazonaliza_gtmin_gtmax():
+    m: MagicMock = mock_open(read_data="".join(MockDger))
+    with patch("builtins.open", m):
+        d = Dger.read(ARQ_TESTE)
+        assert d.sazonaliza_gtmin_gtmax == 1
+        novo_valor = 0
+        d.sazonaliza_gtmin_gtmax = novo_valor
+        assert d.sazonaliza_gtmin_gtmax == novo_valor
+
+
+def test_solver():
+    m: MagicMock = mock_open(read_data="".join(MockDger))
+    with patch("builtins.open", m):
+        d = Dger.read(ARQ_TESTE)
+        assert d.solver == 1
+        novo_valor = 2
+        d.solver = novo_valor
+        assert d.solver == novo_valor
+
+
+def _le_dger(conteudo: str) -> Dger:
+    m: MagicMock = mock_open(read_data=conteudo)
+    with patch("builtins.open", m):
+        return Dger.read(ARQ_TESTE)
+
+
+def _escreve_dger(d: Dger) -> str:
+    m: MagicMock = mock_open(read_data="")
+    with patch("builtins.open", m):
+        d.write(ARQ_TESTE)
+    return "".join(c.args[0] for c in m.return_value.write.mock_calls)
+
+
+LINHAS_DGER = "".join(MockDger).splitlines(keepends=True)
+
+
+@pytest.mark.parametrize("numero_linhas", [102, 104, 106])
+def test_escrita_dger_nao_acrescenta_as_linhas_que_faltam(numero_linhas: int):
+    # 102 linhas: deck da v30, sem as linhas 103 a 106; 104: sem as linhas
+    # 105 e 106; 106: o arquivo completo.
+    d = _le_dger("".join(LINHAS_DGER[:numero_linhas]))
+    secoes = len(d.data)
+    escrito = _escreve_dger(d)
+    assert len(escrito.splitlines()) == numero_linhas
+    assert _le_dger(escrito) == d
+    assert len(d.data) == secoes
+
+
+def test_escrita_dger_escreve_uma_linha_que_faltava_e_recebeu_valor():
+    d = _le_dger("".join(LINHAS_DGER[:102]))
+    assert d.calcula_prodt_media_sin is None
+    d.calcula_prodt_media_sin = 1
+    escrito = _escreve_dger(d)
+    assert len(escrito.splitlines()) == 104
+    assert _le_dger(escrito).calcula_prodt_media_sin == 1
 
 
 def test_eq_dger():
