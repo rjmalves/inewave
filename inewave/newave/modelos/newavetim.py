@@ -77,11 +77,12 @@ class BlocoVersaoModeloTim(Block):
     arquivo `newave.tim`.
     """
 
-    __slots__ = ["__linha", "__biblioteca_pl"]
+    __slots__ = ["__biblioteca_pl"]
 
     BEGIN_PATTERN = r"            Versao "
     END_PATTERN = ""
 
+    __COLUNA_VERSAO = 78
     __BIBLIOTECA = re.compile(r"Biblioteca Solucao PLs:?\s*(.*?)\s*$")
 
     def __init__(
@@ -91,7 +92,6 @@ class BlocoVersaoModeloTim(Block):
         data: Optional[Any] = None,
     ) -> None:
         super().__init__(previous, next, data)
-        self.__linha = Line([LiteralField(16, 78)])
         self.__biblioteca_pl: Optional[str] = None
 
     def __eq__(self, o: object) -> bool:
@@ -122,7 +122,10 @@ class BlocoVersaoModeloTim(Block):
     # Override
     def read(self, file: IO[Any], *args: Any, **kwargs: Any) -> None:  # type: ignore[override]  # signature extends base class
         linha = file.readline()
-        self.data = self.__linha.read(linha)[0]
+        # A versão é o primeiro valor a partir da coluna 78, sem limite de
+        # tamanho, como `31.0.2_centos` em `Versao 31.0.2_centos  - ...`.
+        valores = linha[self.__COLUNA_VERSAO :].split(maxsplit=1)
+        self.data = valores[0] if valores else ""
         m = self.__BIBLIOTECA.search(linha)
         self.__biblioteca_pl = m.group(1) if m is not None else None
 

@@ -11,6 +11,10 @@ e este projeto adere ao [Versionamento Semantico](https://semver.org/lang/pt-BR/
 
 - `newave.tim`: propriedades do cabeçalho em `Newavetim`: `biblioteca_pl`, `caso`, `data_hora_inicio`, `data_hora_inicio_politica`, `numero_processos`, `numero_nos`, `tipo_execucao`, `iteracoes_minimo` e `iteracoes_maximo`, cada uma `None` quando a linha não existe no arquivo ou não pode ser lida, como os valores ilegíveis dos demais arquivos. As datas são lidas como escritas, sem fuso. `data_hora_inicio_politica` só existe nas versões que escrevem o início do processo iterativo, como a 31.5. Os testes leem arquivos completos das versões 30.0.4, 31.0.2 e 31.5. [#136](https://github.com/rjmalves/inewave/pull/136) (@renanmaciel-84).
 
+### Corrigido
+
+- `newave.tim`: `Newavetim.versao_modelo` lia 16 colunas a partir da coluna 78 e cortava uma versão mais longa. Passa a ler a versão inteira, até o primeiro espaço. As versões vistas até hoje, com até 13 caracteres, como `31.0.2_centos`, são lidas como antes. [#136](https://github.com/rjmalves/inewave/pull/136).
+
 ## [1.17.2] - 2026-11-14
 
 ### Modificado

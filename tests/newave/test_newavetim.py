@@ -151,6 +151,18 @@ def _verifica_tempos_completos(linhas: list[str], versao: str):
     assert nt.versao_modelo == versao
 
 
+def test_versao_modelo_mais_longa_que_16_colunas():
+    versao = "31.0.2_centos_teste_17"
+    linhas = [
+        linha.replace("31.0.2_centos      -", f"{versao} -")
+        for linha in MockNewaveTim3102
+    ]
+    assert any(versao in linha for linha in linhas)
+    nt = _le_newavetim(linhas)
+    assert nt.versao_modelo == versao
+    assert nt.biblioteca_pl == "COIN  Versao 1.16"
+
+
 def test_tempos_3004():
     _verifica_tempos_completos(MockNewaveTim3004, "30.0.4")
 
