@@ -149,6 +149,7 @@ def test_atributos_nao_encontrados_dger():
         assert d.periodos_manutencao_cortes == [None, None, None]
         assert d.eliminacao_cortes is None
         assert d.calcula_prodt_media_sin is None
+        assert d.impressao_desvios_fpha is None
         assert d.sazonaliza_gtmin_gtmax is None
         assert d.solver is None
 
@@ -1523,6 +1524,38 @@ def test_escrita_dger_escreve_uma_linha_que_faltava_e_recebeu_valor():
     escrito = _escreve_dger(d)
     assert len(escrito.splitlines()) == 104
     assert _le_dger(escrito).calcula_prodt_media_sin == 1
+
+
+# Linhas de um deck da versão 31, com os comentários completos. O segundo
+# campo da linha 96 vem como 1 para se distinguir do primeiro.
+LINHAS_V31 = {
+    67: "REAMOST. CENARIOS       1    1    1    (UTILIZA REAMOSTRAGEM: =0 NAO; =1 SIM     TIPO: =0 RECOMB; =1 PLENA     PASSO: 0 - 45 )\n",
+    70: "IMPRESSAO AFL/VENTO     0   (=0 NAO IMPRIME , =1 IMPRIME CENARIOS DE ENA E VEL. VENTOS, =2 IMPRIME SOMENTE CENARIOS DE ENA, =3 IMPRIME SOMENTE CENARIOS DE VEL. VENTOS)\n",
+    86: "GERACAO EOLICA          0 0.0063       (=0 NAO CONSIDERA, =1 CONSIDERA, COM AJUSTE DOS PARAMETROS WEIBULL POR METODO ITERATIVO, =2 CONSIDERA, COM AJUSTE DOS PARAMETROS WEIBULL POR METODO DOS MOMENTOS; PENALIDADE DO CORTE DE GERACAO EOLICA)\n",
+    96: "FUNCAO DE PROD. UHE     0    1   (=0 FPHA, =1 LINEAR GH=rho*Q; =0 NAO IMPRIME DESVIOS DA FPHA, =1 IMPRIME DESVIOS DA FPHA )\n",
+}
+
+
+def _dger_v31() -> str:
+    linhas = list(LINHAS_DGER)
+    for numero, linha in LINHAS_V31.items():
+        linhas[numero - 1] = linha
+    return "".join(linhas)
+
+
+@pytest.mark.parametrize("numero", sorted(LINHAS_V31))
+def test_escrita_dger_mantem_o_texto_das_linhas_da_versao_31(numero: int):
+    escrito = _escreve_dger(_le_dger(_dger_v31())).splitlines()
+    assert escrito[numero - 1].rstrip() == LINHAS_V31[numero].rstrip()
+
+
+def test_impressao_desvios_fpha():
+    d = _le_dger(_dger_v31())
+    assert d.funcao_producao_uhe == 0
+    assert d.impressao_desvios_fpha == 1
+    d.impressao_desvios_fpha = 0
+    assert d.impressao_desvios_fpha == 0
+    assert d.funcao_producao_uhe == 0
 
 
 def test_eq_dger():

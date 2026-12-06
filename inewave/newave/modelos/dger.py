@@ -3811,7 +3811,7 @@ class BlocoReamostragemCenarios(Section):
                 IntegerField(4, 21),
                 IntegerField(4, 26),
                 IntegerField(4, 31),
-                LiteralField(87, 37),
+                LiteralField(137, 39),
             ]
         )
 
@@ -4013,7 +4013,7 @@ class BlocoImpressaoENA(Section):
             [
                 LiteralField(21, 0),
                 IntegerField(4, 21),
-                LiteralField(29, 139),
+                LiteralField(148, 28),
             ]
         )
 
@@ -4961,7 +4961,7 @@ class BlocoGeracaoEolica(Section):
                 LiteralField(24, 0),
                 IntegerField(1, 24),
                 FloatField(6, 26, 4),
-                LiteralField(71, 39),
+                LiteralField(319, 39),
             ]
         )
 
@@ -5730,7 +5730,8 @@ class BlocoFuncaoProducaoUHE(Section):
             [
                 LiteralField(24, 0),
                 IntegerField(1, 24),
-                LiteralField(33, 28),
+                IntegerField(1, 29),
+                LiteralField(143, 33),
             ]
         )
 
@@ -5767,6 +5768,21 @@ class BlocoFuncaoProducaoUHE(Section):
     @valor.setter
     def valor(self, v: int) -> None:
         self.data[1] = v
+
+    @property
+    def impressao_desvios_fpha(self) -> Optional[int]:
+        """
+        A opção de impressão dos desvios da FPHA, no segundo campo
+        da linha.
+
+        :return: A impressão ou não dos desvios da FPHA
+        :rtype: int | None
+        """
+        return self.data[2]
+
+    @impressao_desvios_fpha.setter
+    def impressao_desvios_fpha(self, v: int) -> None:
+        self.data[2] = v
 
 
 class BlocoFCFPosEstudo(Section):

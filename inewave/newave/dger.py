@@ -2415,6 +2415,30 @@ class Dger(SectionFile):
             b.valor = dado
 
     @property
+    def impressao_desvios_fpha(self) -> Optional[int]:
+        """
+        Configuração do segundo campo da linha número 96 do arquivo
+        `dger.dat`: a impressão dos desvios da FPHA (0 - não imprime,
+        1 - imprime).
+
+        No leiaute antigo da linha, com um único campo e o comentário a
+        partir da coluna 29, o valor lido vem do comentário.
+
+        :return: O valor do campo
+        :rtype: int | None
+        """
+        b = self.data.get_sections_of_type(BlocoFuncaoProducaoUHE)
+        if isinstance(b, BlocoFuncaoProducaoUHE):
+            return b.impressao_desvios_fpha
+        return None
+
+    @impressao_desvios_fpha.setter
+    def impressao_desvios_fpha(self, dado: int) -> None:
+        b = self.data.get_sections_of_type(BlocoFuncaoProducaoUHE)
+        if isinstance(b, BlocoFuncaoProducaoUHE):
+            b.impressao_desvios_fpha = dado
+
+    @property
     def fcf_pos_estudo(self) -> Optional[int]:
         """
         Configuração da linha número 97 do arquivo `dger.dat`.
