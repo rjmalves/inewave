@@ -100,10 +100,12 @@ class SecaoDadosCortesh(Section):
             dtype=np.int32,
             count=10,
         )
+        # Valores do Python, e não do NumPy: em np.int32 a aritmética de
+        # offsets dos arquivos de cortes estoura acima de 2 GiB.
         self.data = (
-            list(dados_primeiro_bloco)
+            dados_primeiro_bloco.tolist()
             + [versao_nao_ofic]
-            + list(dados_segundo_bloco)
+            + dados_segundo_bloco.tolist()
         )
 
     def __le_segundo_registro(self, file: IO[Any]) -> Any:
@@ -119,7 +121,7 @@ class SecaoDadosCortesh(Section):
             dtype=np.int32,
             count=self.__tamanho_segundo_registro,
         )
-        self.data += list(dados_segundo_registro)
+        self.data += dados_segundo_registro.tolist()
 
     def __le_terceiro_registro(self, file: IO[Any]) -> Any:
         file.seek(2 * self.__class__.REGISTER_SIZE)
@@ -134,7 +136,7 @@ class SecaoDadosCortesh(Section):
             dtype=np.int32,
             count=self.__tamanho_terceiro_registro,
         )
-        self.data += list(dados_terceiro_registro)
+        self.data += dados_terceiro_registro.tolist()
 
     def __le_quarto_registro(self, file: IO[Any]) -> Any:
         file.seek(3 * self.__class__.REGISTER_SIZE)
@@ -149,7 +151,7 @@ class SecaoDadosCortesh(Section):
             dtype=np.int32,
             count=self.__tamanho_quarto_registro,
         )
-        self.data += list(dados_quarto_registro)
+        self.data += dados_quarto_registro.tolist()
 
     def __le_quinto_registro(self, file: IO[Any]) -> Any:
         file.seek(4 * self.__class__.REGISTER_SIZE)
@@ -161,7 +163,7 @@ class SecaoDadosCortesh(Section):
             dtype=np.float64,
             count=self.__tamanho_quinto_registro,
         )
-        self.data += list(dados_quinto_registro)
+        self.data += dados_quinto_registro.tolist()
 
     def __le_sexto_registro(self, file: IO[Any]) -> Any:
         file.seek(5 * self.__class__.REGISTER_SIZE)
@@ -171,7 +173,7 @@ class SecaoDadosCortesh(Section):
             dtype=np.int32,
             count=self.__tamanho_sexto_registro,
         )
-        self.data += list(dados_sexto_registro)
+        self.data += dados_sexto_registro.tolist()
 
     def __le_setimo_registro(self, file: IO[Any]) -> Any:
         file.seek(6 * self.__class__.REGISTER_SIZE)
@@ -189,7 +191,7 @@ class SecaoDadosCortesh(Section):
             if self.usa_curva_aversao
             else np.array([], dtype=np.float64)
         )
-        self.data += list(dados_setimo_registro)
+        self.data += dados_setimo_registro.tolist()
 
     def __le_oitavo_registro(self, file: IO[Any]) -> Any:
         file.seek(7 * self.__class__.REGISTER_SIZE)
@@ -198,25 +200,17 @@ class SecaoDadosCortesh(Section):
             if self.usa_sar
             else 0
         )
-        dados_oitavo_registro = (
-            list(
-                np.frombuffer(
-                    file.read(1 * 8),
-                    dtype=np.float64,
-                    count=1,
-                )
-            )
-            + list(
-                np.frombuffer(
-                    file.read((self.__tamanho_oitavo_registro - 1) * 4),
-                    dtype=np.int32,
-                    count=self.__tamanho_oitavo_registro - 1,
-                )
-            )
-            if self.usa_sar
-            else []
-        )
-        self.data += list(dados_oitavo_registro)
+        if self.usa_sar:
+            self.data += np.frombuffer(
+                file.read(1 * 8),
+                dtype=np.float64,
+                count=1,
+            ).tolist()
+            self.data += np.frombuffer(
+                file.read((self.__tamanho_oitavo_registro - 1) * 4),
+                dtype=np.int32,
+                count=self.__tamanho_oitavo_registro - 1,
+            ).tolist()
 
     def __le_nono_registro(self, file: IO[Any]) -> Any:
         file.seek(8 * self.__class__.REGISTER_SIZE)
@@ -229,25 +223,17 @@ class SecaoDadosCortesh(Section):
             if self.usa_cvar
             else 0
         )
-        dados_nono_registro = (
-            list(
-                np.frombuffer(
-                    file.read(1 * 4),
-                    dtype=np.int32,
-                    count=1,
-                )
-            )
-            + list(
-                np.frombuffer(
-                    file.read((self.__tamanho_nono_registro - 1) * 8),
-                    dtype=np.float64,
-                    count=self.__tamanho_nono_registro - 1,
-                )
-            )
-            if self.usa_cvar
-            else []
-        )
-        self.data += list(dados_nono_registro)
+        if self.usa_cvar:
+            self.data += np.frombuffer(
+                file.read(1 * 4),
+                dtype=np.int32,
+                count=1,
+            ).tolist()
+            self.data += np.frombuffer(
+                file.read((self.__tamanho_nono_registro - 1) * 8),
+                dtype=np.float64,
+                count=self.__tamanho_nono_registro - 1,
+            ).tolist()
 
     def __le_decimo_registro(self, file: IO[Any]) -> Any:
         file.seek(9 * self.__class__.REGISTER_SIZE)
@@ -257,7 +243,7 @@ class SecaoDadosCortesh(Section):
             dtype=np.int32,
             count=self.__tamanho_decimo_registro,
         )
-        self.data += list(dados_decimo_registro)
+        self.data += dados_decimo_registro.tolist()
 
     def __le_decimo_primeiro_registro(self, file: IO[Any]) -> Any:
         file.seek(10 * self.__class__.REGISTER_SIZE)
@@ -285,9 +271,9 @@ class SecaoDadosCortesh(Section):
             dtype=np.int32,
             count=tamanho_decimo_primeiro_registro_bloco_3,
         )
-        self.data += list(dados_decimo_primeiro_registro_bloco_1)
+        self.data += dados_decimo_primeiro_registro_bloco_1.tolist()
         self.data += dados_decimo_primeiro_registro_bloco_2
-        self.data += list(dados_decimo_primeiro_registro_bloco_3)
+        self.data += dados_decimo_primeiro_registro_bloco_3.tolist()
         self.__tamanho_decimo_primeiro_registro = (
             tamanho_decimo_primeiro_registro_bloco_1
             + tamanho_decimo_primeiro_registro_bloco_2
@@ -302,7 +288,7 @@ class SecaoDadosCortesh(Section):
             dtype=np.int32,
             count=self.__tamanho_decimo_segundo_registro,
         )
-        self.data += list(dados_decimo_segundo_registro)
+        self.data += dados_decimo_segundo_registro.tolist()
 
     def __le_decimo_terceiro_registro(self, file: IO[Any]) -> Any:
         file.seek(12 * self.__class__.REGISTER_SIZE)
@@ -312,7 +298,7 @@ class SecaoDadosCortesh(Section):
             dtype=np.int32,
             count=self.__tamanho_decimo_terceiro_registro,
         )
-        self.data += list(dados_decimo_terceiro_registro)
+        self.data += dados_decimo_terceiro_registro.tolist()
 
     def __le_decimo_quarto_registro(self, file: IO[Any]) -> Any:
         tamanho_bloco_decimo_quarto_registro = (
@@ -331,7 +317,7 @@ class SecaoDadosCortesh(Section):
                 dtype=np.int32,
                 count=tamanho_bloco_decimo_quarto_registro,
             )
-            self.data += list(dados_decimo_quarto_registro)
+            self.data += dados_decimo_quarto_registro.tolist()
 
     def __offset_primeiro_registro(self) -> int:
         return 35

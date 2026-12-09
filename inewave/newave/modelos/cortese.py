@@ -106,6 +106,8 @@ class SecaoDadosCortese(Section):
         *args: Any,
         **kwargs: Any,
     ) -> None:
+        # Em int: em np.int32 os offsets estouram acima de 2 GiB.
+        tamanho_estado = int(tamanho_estado)
         self.__numero_rees = numero_rees
         self.__codigos_uhes = codigos_uhes
         self.__numero_total_submercados = numero_total_submercados

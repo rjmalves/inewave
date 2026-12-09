@@ -24,7 +24,7 @@ class Cortes(SectionFile):
         content: Union[str, bytes],
         tamanho_registro: int = 1664,
         indice_ultimo_corte: int = 0,
-        numero_total_cortes: int = 10000,
+        numero_total_cortes: Optional[int] = None,
         codigos_rees: List[int] = [],
         codigos_uhes: List[int] = [],
         codigos_submercados: List[int] = [],
@@ -41,9 +41,15 @@ class Cortes(SectionFile):
         Para o arquivo consolidado (`cortes.dat`) informe o índice GLOBAL do
         estágio (`cortesh.ultimo_registro_cortes_estagio`) em
         ``indice_ultimo_corte``. Para uma partição por estágio
-        (`cortes-<estagio>.dat`) passe ``por_estagio=True`` — os índices locais
-        e o número de cortes são derivados do próprio arquivo, ignorando o
-        índice global do cabeçalho.
+        (`cortes-<estagio>.dat`) passe ``por_estagio=True`` — a entrada da
+        lista ligada é derivada do próprio arquivo, ignorando o índice global
+        do cabeçalho. Um arquivo que não termina no registro final de uma
+        partição, como o consolidado, é recusado com ``ValueError``.
+
+        Todos os cortes da cadeia são lidos. Com ``numero_total_cortes``
+        informado, só os ``numero_total_cortes`` cortes mais novos são lidos,
+        sem seguir os ponteiros além deles, e um aviso informa quando a cadeia
+        continua além do limite.
 
         Considere usar :meth:`from_cortesh`, que deriva automaticamente as
         dimensões (códigos de UHEs, ordem do PAR(p), patamares, lag GNL) a
@@ -71,7 +77,7 @@ class Cortes(SectionFile):
         content: Union[str, bytes],
         cortesh: Cortesh,
         indice_ultimo_corte: int = 0,
-        numero_total_cortes: int = 10000,
+        numero_total_cortes: Optional[int] = None,
         por_estagio: bool = False,
     ) -> "Cortes":
         """
@@ -90,7 +96,8 @@ class Cortes(SectionFile):
 
         Para uma partição passe ``por_estagio=True`` (índices locais derivados
         do arquivo). Para o consolidado informe ``indice_ultimo_corte`` global
-        (`cortesh.ultimo_registro_cortes_estagio`).
+        (`cortesh.ultimo_registro_cortes_estagio`). ``numero_total_cortes``
+        tem o mesmo significado que em :meth:`read`.
 
         Estágios agregados em REE ainda não são cobertos por este atalho — use
         :meth:`read` diretamente informando ``codigos_rees``.
