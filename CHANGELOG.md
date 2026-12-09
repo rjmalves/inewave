@@ -7,6 +7,24 @@ e este projeto adere ao [Versionamento Semantico](https://semver.org/lang/pt-BR/
 
 ## [Não lançado]
 
+### Modificado
+
+- `cortes.dat`: `numero_total_cortes` passa a ter `None` como padrão em `Cortes.read`, `Cortes.from_cortesh` e na seção `SecaoDadosCortes`, e todos os cortes da cadeia são lidos. Antes, o padrão era 10000 e a leitura parava nesse número sem aviso: numa cadeia maior, os cortes das primeiras iterações eram descartados e `indice_corte` era renumerado a partir de 1. Um limite informado continua lendo só os cortes mais novos, sem seguir os ponteiros além deles, e emite um `UserWarning` quando a cadeia continua além do limite. Um limite menor que 1 é recusado com `ValueError`.
+
+- `cortesh.dat`: as propriedades de `Cortesh` retornam `int` e `float` do Python em vez de `np.int32` e `np.float64`, e as colunas inteiras de `dados_uhes` e de `ultimo_registro_cortes_estagio` passam de `int32` a `int64`. Em `np.int32`, o tamanho do registro (`tamanho_registro_individualizado`) fazia estourar a aritmética de offsets dos arquivos de cortes acima de 2 GiB.
+
+### Corrigido
+
+- `cortes.dat`: `Cortes.from_cortesh` levantava `OverflowError` em um arquivo de cortes acima de 2 GiB antes de ler um único corte, porque o tamanho do registro vinha do `Cortesh` em `np.int32`. Com o tamanho em `int`, os ponteiros lidos do arquivo continuavam em `np.int32`, e o offset calculado a partir deles estourava com apenas um `RuntimeWarning`: entre 2 e 4 GiB o arquivo era recusado com a mensagem de usar `por_estagio=True`, e entre 4 e 6 GiB a leitura seguia, sem erro, a partir de outro registro. Os tamanhos, os índices e os offsets passam a ser calculados em `int`.
+
+- `cortes.dat`: com `por_estagio=True`, um arquivo sem o registro final de uma partição, como o consolidado, era lido a partir do seu último registro, e a tabela era alocada com o número de registros do arquivo inteiro, que no consolidado chega a dezenas de GB. O resultado era a cadeia de um estágio que não foi pedido, sem erro. Esse arquivo passa a ser recusado com `ValueError`, cuja mensagem indica `por_estagio=False` com o índice global de `Cortesh.ultimo_registro_cortes_estagio`.
+
+- `cortes.dat`: depois da cadeia, o restante do arquivo era lido de novo e mantido em `Cortes.data` como seções sem interpretação, uma a cada byte `0x0A`: numa partição, quase o arquivo inteiro. A leitura passa a terminar posicionada no fim do arquivo, e nada além da cadeia é lido.
+
+- `cortes.dat`: as tabelas dos cortes eram alocadas com `numero_total_cortes` linhas antes de seguir a cadeia. Uma primeira passada passa a contar os cortes lendo só os quatro inteiros do início de cada registro, e as tabelas são alocadas com esse número de linhas. Um ciclo nos ponteiros, que antes só parava no limite de cortes, é recusado com `ValueError`.
+
+- `cortese.dat`: `Cortese.read` com `tamanho_estado` em `np.int32` levantava `OverflowError` em um arquivo acima de 2 GiB. O tamanho passa a ser convertido para `int`.
+
 ## [1.18.0] - 2026-12-06
 
 ### Adicionado
@@ -130,7 +148,7 @@ e este projeto adere ao [Versionamento Semantico](https://semver.org/lang/pt-BR/
 
 ### Corrigido
 
-- `modif.dat`: o registro `VAZMINT` (vazão mínima com data) passa a aceitar os marcadores `PRE` (período pré-estudo) e `POS` (período pós-estudo) no campo do ano — o único registro do modif.dat em que o modelo NEWAVE admite esses marcadores. Antes eram decodificados como ano nulo e faziam `data_inicio` levantar erro ao construir a data. O campo do ano agora é lido como texto e normalizado para inteiro quando numérico; `data_inicio` devolve `Optional[datetime]` (``None`` para `PRE`/`POS`) e o marcador fica exposto na nova propriedade `periodo` (`"PRE"`/`"POS"`/`None`), com a propriedade auxiliar `mes`. Anos numéricos mantêm o comportamento anterior (@anadcruz).
+- `modif.dat`: o registro `VAZMINT` (vazão mínima com data) passa a aceitar os marcadores `PRE` (período pré-estudo) e `POS` (período pós-estudo) no campo do ano — o único registro do modif.dat em que o modelo NEWAVE admite esses marcadores. Antes eram decodificados como ano nulo e faziam `data_inicio` levantar erro ao construir a data. O campo do ano agora é lido como texto e normalizado para inteiro quando numérico; `data_inicio` devolve `Optional[datetime]` (`None` para `PRE`/`POS`) e o marcador fica exposto na nova propriedade `periodo` (`"PRE"`/`"POS"`/`None`), com a propriedade auxiliar `mes`. Anos numéricos mantêm o comportamento anterior (@anadcruz).
 
 ## [1.16.0] - 2026-09-29
 
