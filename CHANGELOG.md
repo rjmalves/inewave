@@ -7,6 +7,8 @@ e este projeto adere ao [Versionamento Semantico](https://semver.org/lang/pt-BR/
 
 ## [Não lançado]
 
+## [1.18.1] - 2026-12-09
+
 ### Modificado
 
 - `cortes.dat`: `numero_total_cortes` passa a ter `None` como padrão em `Cortes.read`, `Cortes.from_cortesh` e na seção `SecaoDadosCortes`, e todos os cortes da cadeia são lidos. Antes, o padrão era 10000 e a leitura parava nesse número sem aviso: numa cadeia maior, os cortes das primeiras iterações eram descartados e `indice_corte` era renumerado a partir de 1. Um limite informado continua lendo só os cortes mais novos, sem seguir os ponteiros além deles, e emite um `UserWarning` quando a cadeia continua além do limite. Um limite menor que 1 é recusado com `ValueError`.
@@ -609,6 +611,7 @@ e este projeto adere ao [Versionamento Semantico](https://semver.org/lang/pt-BR/
 - Arquivos do NWLISTOP processados para formato normal de séries temporais
 - Dependência da cfinterface atualizada para [v1.5.2](https://github.com/rjmalves/cfi/releases/tag/v1.5.2)
 
+[1.18.1]: https://github.com/rjmalves/inewave/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/rjmalves/inewave/compare/v1.17.2...v1.18.0
 [1.17.2]: https://github.com/rjmalves/inewave/compare/v1.17.1...v1.17.2
 [1.17.1]: https://github.com/rjmalves/inewave/compare/v1.17.0...v1.17.1
