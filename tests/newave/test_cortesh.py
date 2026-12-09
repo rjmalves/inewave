@@ -2,6 +2,7 @@ from inewave.newave.modelos.cortesh import SecaoDadosCortesh
 from inewave.newave.cortesh import Cortesh
 
 from tests.mocks.binarios import bytes_gz, fp_gz
+import numpy as np
 import pytest
 
 ARQ_TESTE = "./tests/mocks/arquivos/cortesh.dat"
@@ -143,6 +144,59 @@ def test_cvar_desligado_retorna_listas_vazias():
     assert h.usa_cvar == 0
     assert h.alfa_cvar == []
     assert h.lambda_cvar == []
+
+
+PROPRIEDADES_INTEIRAS = [
+    "versao_newave",
+    "tamanho_corte",
+    "tamanho_estado",
+    "numero_rees",
+    "numero_estagios_pre",
+    "numero_estagios_estudo",
+    "numero_estagios_pos",
+    "numero_estagios_ano",
+    "numero_configuracoes",
+    "numero_forwards",
+    "numero_patamares",
+    "ano_inicio_estudo",
+    "mes_inicio_estudo",
+    "lag_maximo_gnl",
+    "numero_submercados",
+    "numero_total_submercados",
+    "mes_agregacao",
+    "numero_maximo_uhes",
+    "considera_afluencia_anual",
+    "tipo_agregacao_caso",
+    "estagio_individualizado_inicial",
+    "estagio_individualizado_final",
+    "tamanho_registro_individualizado",
+    "estagio_agregado_inicial",
+    "estagio_agregado_final",
+    "tamanho_registro_agregado",
+    "usa_cvar",
+    "constante_numero_maximo_uhes",
+    "constante_numero_maximo_uhes_ordem_maxima_parp",
+    "constante_numero_rees",
+    "constante_numero_rees_ordem_maxima_parp",
+]
+
+
+@pytest.mark.parametrize("propriedade", PROPRIEDADES_INTEIRAS)
+def test_propriedades_inteiras_sao_int(propriedade):
+    """
+    Tamanhos, contagens e índices são ``int`` do Python: em ``np.int32``
+    a aritmética de offsets estoura nos arquivos de cortes acima de 2 GiB.
+    """
+    h = Cortesh.read(bytes_gz(ARQ_TESTE))
+    assert type(getattr(h, propriedade)) is int
+
+
+def test_indices_e_ordens_sao_int():
+    h = Cortesh.read(bytes_gz(ARQ_TESTE))
+    assert type(h.ordem_maxima_parp()) is int
+    assert all(type(v) is int for v in h.ordens_modelos_parp)
+    df = h.ultimo_registro_cortes_estagio
+    assert df["indice_ultimo_corte"].dtype == np.int64
 
 
 # NOTE: Binary file with parametrized read, round-trip requires external dimensions
