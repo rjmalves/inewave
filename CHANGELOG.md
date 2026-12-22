@@ -7,6 +7,8 @@ e este projeto adere ao [Versionamento Semantico](https://semver.org/lang/pt-BR/
 
 ## [Não lançado]
 
+## [1.18.2] - 2026-12-22
+
 ### Corrigido
 
 - `vazpast.dat`: cada vazão mensal é lida e escrita nas 9 colunas que o cabeçalho do arquivo marca. O campo tinha 10 colunas e incluía a coluna separadora anterior, então um valor deslocado uma coluna à direita fazia o mês seguinte ser lido como `NaN`.
@@ -615,6 +617,7 @@ e este projeto adere ao [Versionamento Semantico](https://semver.org/lang/pt-BR/
 - Arquivos do NWLISTOP processados para formato normal de séries temporais
 - Dependência da cfinterface atualizada para [v1.5.2](https://github.com/rjmalves/cfi/releases/tag/v1.5.2)
 
+[1.18.2]: https://github.com/rjmalves/inewave/compare/v1.18.1...v1.18.2
 [1.18.1]: https://github.com/rjmalves/inewave/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/rjmalves/inewave/compare/v1.17.2...v1.18.0
 [1.17.2]: https://github.com/rjmalves/inewave/compare/v1.17.1...v1.17.2
