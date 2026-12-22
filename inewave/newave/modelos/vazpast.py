@@ -33,7 +33,7 @@ class BlocoVazPast(Section):
         super().__init__(previous, next, data)
         self.__linha = Line(
             [IntegerField(4, 1), LiteralField(12, 6)]
-            + [FloatField(10, 18 + 10 * i, 2) for i in range(len(MESES_DF))]
+            + [FloatField(9, 19 + 10 * i, 2) for i in range(len(MESES_DF))]
         )
         self.__cabecalhos: List[str] = []
 
