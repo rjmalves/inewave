@@ -7,6 +7,10 @@ e este projeto adere ao [Versionamento Semantico](https://semver.org/lang/pt-BR/
 
 ## [Não lançado]
 
+### Corrigido
+
+- `vazpast.dat`: cada vazão mensal é lida e escrita nas 9 colunas que o cabeçalho do arquivo marca. O campo tinha 10 colunas e incluía a coluna separadora anterior, então um valor deslocado uma coluna à direita fazia o mês seguinte ser lido como `NaN`.
+
 ## [1.18.1] - 2026-12-09
 
 ### Modificado

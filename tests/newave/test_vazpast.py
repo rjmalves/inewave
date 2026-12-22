@@ -124,3 +124,18 @@ def test_escrita_vazpast_recusa_colunas_divergentes():
     b.data.loc[b.data["codigo_usina"] == 1, "codigo_usina"] = 999
     with pytest.raises(ValueError, match="codigo_posto e codigo_usina"):
         _escreve_bloco_vazpast(b)
+
+
+def test_leitura_vazpast_com_valores_deslocados_uma_coluna():
+    alinhada = "".join(f" {v:9.2f}" for v in range(100, 220, 10))
+    # JUL e AGO uma coluna à direita: o último dígito de cada um cai na
+    # coluna que separa os campos.
+    deslocada = alinhada[:60] + " " + alinhada[60:80] + alinhada[81:]
+    b = BlocoVazPast()
+    b.read(
+        io.StringIO(
+            "".join(MockBlocoVazoesPassadas[:3])
+            + f"{56:5d} {'TELEM BORBA':12s}{deslocada}\n"
+        )
+    )
+    assert b.data["valor"].tolist() == [float(v) for v in range(100, 220, 10)]
