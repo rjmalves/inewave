@@ -7,6 +7,8 @@ e este projeto adere ao [Versionamento Semantico](https://semver.org/lang/pt-BR/
 
 ## [Não lançado]
 
+## [1.18.3] - 2026-12-22
+
 ### Corrigido
 
 - `modif.dat`: desde a v1.16.0, `VOLCOTA` e `COTAREA` eram reescritos em colunas fixas com notação D, e o quinto coeficiente ia até a coluna 84. O NEWAVE lê o registro por uma janela de no máximo 72 colunas, encontrava só 4 valores e abortava com `end-of-file during read`. Os dois registros passam a ser escritos em formato livre até a coluna 72: com 2 casas quando o valor é exato com 2 casas e cabe nos 14 caracteres que a leitura usa para cada coeficiente, como no deck original (por exemplo, `476.18 0.00 0.00 0.00 0.00`), e, nos demais, na forma mais curta com até 7 algarismos significativos, reduzida a 6 ou 5 com aviso quando a linha não cabe. A leitura não muda.
@@ -621,6 +623,7 @@ e este projeto adere ao [Versionamento Semantico](https://semver.org/lang/pt-BR/
 - Arquivos do NWLISTOP processados para formato normal de séries temporais
 - Dependência da cfinterface atualizada para [v1.5.2](https://github.com/rjmalves/cfi/releases/tag/v1.5.2)
 
+[1.18.3]: https://github.com/rjmalves/inewave/compare/v1.18.2...v1.18.3
 [1.18.2]: https://github.com/rjmalves/inewave/compare/v1.18.1...v1.18.2
 [1.18.1]: https://github.com/rjmalves/inewave/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/rjmalves/inewave/compare/v1.17.2...v1.18.0
