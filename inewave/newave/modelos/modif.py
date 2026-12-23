@@ -28,6 +28,8 @@ def _adiciona_aspas(valor: str) -> str:
 # Janela de leitura do NEWAVE para VOLCOTA/COTAREA: o que passa da coluna 72
 # é cortado e o READ de formato livre aborta por falta de valores.
 _COLUNA_MAXIMA_POLINOMIO = 72
+# Largura do campo de cada coeficiente na leitura: o que passa dela é cortado.
+_LARGURA_TOKEN_POLINOMIO = 14
 
 
 def _forma_d(valor: float, algarismos: int) -> str:
@@ -52,9 +54,10 @@ def _formatar_coeficiente(
     formato livre.
 
     O valor exato com 2 casas decimais sai com 2 casas quando ``duas_casas``
-    é verdadeiro (o zero sai sempre ``0.00``). Nos demais casos sai a forma
-    mais curta entre a decimal e a notação D, com até ``algarismos``
-    algarismos significativos, e o empate fica com a decimal.
+    é verdadeiro e o token cabe em ``_LARGURA_TOKEN_POLINOMIO`` caracteres (o
+    zero sai sempre ``0.00``). Nos demais casos sai a forma mais curta entre
+    a decimal e a notação D, com até ``algarismos`` algarismos
+    significativos, e o empate fica com a decimal.
 
     :raises ValueError: Se o valor não é finito.
     """
@@ -63,7 +66,11 @@ def _formatar_coeficiente(
     if valor == 0:
         valor = 0.0
     duas = f"{valor:.2f}"
-    if float(duas) == valor and (duas_casas or valor == 0):
+    if (
+        float(duas) == valor
+        and len(duas) <= _LARGURA_TOKEN_POLINOMIO
+        and (duas_casas or valor == 0)
+    ):
         return duas
     d = _forma_d(valor, algarismos)
     decimal = _forma_decimal(valor, algarismos)
@@ -137,7 +144,7 @@ class ModifRegister(Register):
 
 class _ModifPolinomio(ModifRegister):
     """Base de VOLCOTA e COTAREA, que escrevem os cinco coeficientes do
-    polinômio em formato livre compacto, limitado a 72 colunas.
+    polinômio em formato livre (ver :meth:`write`).
 
     A leitura é a de :class:`ModifRegister`.
     """
@@ -149,6 +156,20 @@ class _ModifPolinomio(ModifRegister):
     def write(
         self, file: IO[Any], storage: str = "", *args: Any, **kwargs: Any
     ) -> bool:
+        """Escreve os coeficientes em formato livre, separados por 1 espaço.
+
+        O NEWAVE lê o registro numa janela de 72 colunas e um leiaute de
+        colunas fixas passa dela. O valor exato com 2 casas decimais sai com
+        2 casas (``0.00``, ``476.18``, ``300.00``) se o token couber em 14
+        caracteres, a largura de leitura de cada coeficiente. Os demais saem
+        na forma mais curta entre a decimal e a notação D, com até 7
+        algarismos significativos.
+
+        A linha tem no máximo 72 colunas. Quando não cabe, os tokens de 2
+        casas viram a forma mais curta e depois a linha cai para 6 ou 5
+        algarismos, com ``UserWarning``. Se nem assim couber, a escrita
+        levanta ``ValueError``.
+        """
         if self.empty:
             return True
         nome = self.__class__.IDENTIFIER.strip()
@@ -627,16 +648,6 @@ class PERDHIDR(ModifRegister):
 class VOLCOTA(_ModifPolinomio):
     """
     Registro que contém uma modificação do polinômio volume-cota.
-
-    Na escrita, os coeficientes saem em formato livre, separados por 1
-    espaço, porque o NEWAVE lê o registro numa janela de 72 colunas e um
-    leiaute de colunas fixas passa dela. O valor exato com 2 casas decimais
-    sai com 2 casas (``0.00``, ``476.18``, ``300.00``); os demais saem na
-    forma mais curta entre a decimal e a notação D, com até 7 algarismos
-    significativos. A linha tem no máximo 72 colunas: quando não cabe, os
-    tokens de 2 casas viram a forma mais curta e depois a linha cai para 6 ou
-    5 algarismos, com ``UserWarning``; se nem assim couber, a escrita levanta
-    ``ValueError``.
     """
 
     __slots__ = []
@@ -645,11 +656,11 @@ class VOLCOTA(_ModifPolinomio):
     IDENTIFIER_DIGITS = 8
     LINE = Line(
         [
-            FloatField(14, 10, 6, format="D"),
-            FloatField(14, 25, 6, format="D"),
-            FloatField(14, 40, 6, format="D"),
-            FloatField(14, 55, 6, format="D"),
-            FloatField(14, 70, 6, format="D"),
+            FloatField(_LARGURA_TOKEN_POLINOMIO, 0),
+            FloatField(_LARGURA_TOKEN_POLINOMIO, 0),
+            FloatField(_LARGURA_TOKEN_POLINOMIO, 0),
+            FloatField(_LARGURA_TOKEN_POLINOMIO, 0),
+            FloatField(_LARGURA_TOKEN_POLINOMIO, 0),
         ]
     )
 
@@ -671,16 +682,6 @@ class VOLCOTA(_ModifPolinomio):
 class COTAREA(_ModifPolinomio):
     """
     Registro que contém uma modificação do polinômio cota-área.
-
-    Na escrita, os coeficientes saem em formato livre, separados por 1
-    espaço, porque o NEWAVE lê o registro numa janela de 72 colunas e um
-    leiaute de colunas fixas passa dela. O valor exato com 2 casas decimais
-    sai com 2 casas (``0.00``, ``476.18``, ``300.00``); os demais saem na
-    forma mais curta entre a decimal e a notação D, com até 7 algarismos
-    significativos. A linha tem no máximo 72 colunas: quando não cabe, os
-    tokens de 2 casas viram a forma mais curta e depois a linha cai para 6 ou
-    5 algarismos, com ``UserWarning``; se nem assim couber, a escrita levanta
-    ``ValueError``.
     """
 
     __slots__ = []
@@ -689,11 +690,11 @@ class COTAREA(_ModifPolinomio):
     IDENTIFIER_DIGITS = 8
     LINE = Line(
         [
-            FloatField(14, 10, 6, format="D"),
-            FloatField(14, 25, 6, format="D"),
-            FloatField(14, 40, 6, format="D"),
-            FloatField(14, 55, 6, format="D"),
-            FloatField(14, 70, 6, format="D"),
+            FloatField(_LARGURA_TOKEN_POLINOMIO, 0),
+            FloatField(_LARGURA_TOKEN_POLINOMIO, 0),
+            FloatField(_LARGURA_TOKEN_POLINOMIO, 0),
+            FloatField(_LARGURA_TOKEN_POLINOMIO, 0),
+            FloatField(_LARGURA_TOKEN_POLINOMIO, 0),
         ]
     )
 
