@@ -12,7 +12,6 @@ from cfinterface.components.register import Register
 
 from inewave.newave import Modif
 from inewave.newave.modelos.modif import (
-    _COLUNA_MAXIMA_POLINOMIO,
     CDESVIO,
     CFUGA,
     COEFEVAP,
@@ -334,11 +333,15 @@ def test_registro_cotarea_notacao_exponencial_modif():
     ]
 
 
+# O NEWAVE lê VOLCOTA/COTAREA numa janela de 72 colunas.
+JANELA_NEWAVE = 72
+
+
 def _escreve_polinomio(registro: ModifRegister) -> str:
     saida = io.StringIO()
     registro.write(saida)
     escrito = saida.getvalue()
-    assert len(escrito.rstrip("\n")) <= _COLUNA_MAXIMA_POLINOMIO
+    assert len(escrito.rstrip("\n")) <= JANELA_NEWAVE
     return escrito
 
 
@@ -436,6 +439,18 @@ def test_volcota_duas_casas_longas_cai_para_forma_curta_com_aviso():
 
 
 @pytest.mark.parametrize("registro", [VOLCOTA, COTAREA])
+@pytest.mark.parametrize(
+    "valor, token", [(12345678901.12, "12345678901.12"), (1e14, "1.D14")]
+)
+def test_polinomio_token_cabe_no_campo_de_leitura(registro, valor, token):
+    escrito = _escreve_polinomio(
+        _polinomio(registro, [valor, 0.0, 0.0, 0.0, 0.0])
+    )
+    assert escrito == f"{registro.IDENTIFIER}  {token} 0.00 0.00 0.00 0.00\n"
+    assert _le_registro(registro, escrito).data == [valor, 0.0, 0.0, 0.0, 0.0]
+
+
+@pytest.mark.parametrize("registro", [VOLCOTA, COTAREA])
 def test_polinomio_expoente_tres_digitos_levanta_value_error(registro):
     saida = io.StringIO()
     r = _polinomio(registro, [-1.234567e-120] * 5)
@@ -462,10 +477,12 @@ def test_volcota_zero_negativo_escrito_como_zero():
 
 
 def test_coluna_maxima_polinomio_e_docstrings():
-    assert _COLUNA_MAXIMA_POLINOMIO == 72
+    from inewave.newave.modelos.modif import _COLUNA_MAXIMA_POLINOMIO
+
+    assert _COLUNA_MAXIMA_POLINOMIO == JANELA_NEWAVE
     for registro in (VOLCOTA, COTAREA):
-        assert "72 colunas" in str(registro.__doc__)
-        assert "2 casas" in str(registro.__doc__)
+        assert "72 colunas" in str(registro.write.__doc__)
+        assert "2 casas" in str(registro.write.__doc__)
 
 
 def test_registro_vmint_modif():
